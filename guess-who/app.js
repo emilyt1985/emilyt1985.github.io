@@ -15,6 +15,52 @@ if (holidayOn) {
   for (const k of ['subtitle', 'stakesIdeas', 'taunts', 'winMessages']) if (HOL[k]) CONFIG[k] = HOL[k];
   document.documentElement.classList.add('theme-' + HOL.theme);
 }
+// New Year: paper fireworks, the year stamped in, a countdown to midnight on Dec 31
+const NY = HOL?.theme === 'newyear';
+const nyYear = holYear + 1;
+const nyMidnight = new Date(nyYear, 0, 1).getTime();
+let nyIntro = true; // the stamp-in and streamers play once per opening, not on every refresh
+function burst(x, y, size, color, delay) {
+  const rays = Array.from({ length: 12 }, (_, k) => {
+    const t = (k * Math.PI) / 6, c = Math.cos(t), sn = Math.sin(t), r1 = k % 2 ? 8 : 6, r2 = k % 2 ? 16 : 19;
+    return `<line x1="${(22 + r1 * c).toFixed(1)}" y1="${(22 + r1 * sn).toFixed(1)}" x2="${(22 + r2 * c).toFixed(1)}" y2="${(22 + r2 * sn).toFixed(1)}"/>`
+      + (k % 2 ? '' : `<circle cx="${(22 + 21.5 * c).toFixed(1)}" cy="${(22 + 21.5 * sn).toFixed(1)}" r="1.3"/>`);
+  }).join('');
+  return `<svg class="fw" viewBox="0 0 44 44" style="--x:${x}%;--y:${y}%;--s:${size};--d:${delay}ms;--fc:var(--c-${color})">${rays}</svg>`;
+}
+const nyBursts = () => [[11, 22, 1, 'reward', 0], [89, 26, 0.85, 'primary', 900], [10, 76, 0.7, 'valerie', 1800], [90, 74, 0.8, 'bobby', 2700]]
+  .map((b) => burst(...b)).join('')
+  // little gold sparkles that twinkle in between
+  + [[24, 12, 0], [76, 10, 600], [6, 50, 1200], [94, 50, 300], [30, 92, 900], [70, 94, 1500]]
+    .map(([x, y, d]) => `<svg class="twinkle" viewBox="0 0 12 12" style="--x:${x}%;--y:${y}%;--d:${d}ms"><path d="M6 0 7.3 4.7 12 6 7.3 7.3 6 12 4.7 7.3 0 6 4.7 4.7Z"/></svg>`).join('');
+const streamers = () => `<div class="confetti" aria-hidden="true">${Array.from({ length: 18 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>`;
+function nyCountdown(left = nyMidnight - Date.now()) {
+  if (left <= 0) return `Here’s to ${nyYear}, and a year of good guesses`;
+  if (left < 60000) return 'Any second now';
+  const h = Math.floor(left / 3600000), m = Math.ceil((left % 3600000) / 60000);
+  return h ? `${plural(h, 'hour')}, ${plural(m, 'minute')} to go` : `${plural(m, 'minute')} to go`;
+}
+function nyCard() {
+  const intro = nyIntro && !modal; // wait until the welcome note is closed, so it isn't missed
+  if (intro) nyIntro = false;
+  const before = Date.now() < nyMidnight;
+  return `<section class="ny print print-surface ${intro ? 'intro' : ''}" aria-label="${before ? `Counting down to ${nyYear}` : `Happy New Year, ${nyYear}`}">
+      <div class="fw-sky" aria-hidden="true">${nyBursts()}</div>
+      ${intro ? streamers() : ''}
+      ${tape(before ? 'Counting down to' : 'Happy New Year', 'ny-tape')}
+      <p class="ny-year" aria-hidden="true">${[...String(nyYear)].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</p>
+      <p class="ny-count body-strong">${nyCountdown()}</p>
+    </section>`;
+}
+if (NY) {
+  let wasBefore = Date.now() < nyMidnight;
+  setInterval(() => {
+    const el = document.querySelector('.ny-count');
+    if (el) el.textContent = nyCountdown();
+    if (wasBefore && Date.now() >= nyMidnight) { wasBefore = false; nyIntro = true; feel('reward', 'success'); render(); } // midnight
+  }, 15000);
+}
+
 // ---------- setup & helpers ----------
 const app = document.getElementById('app');
 const PLAYERS = CONFIG.players;
@@ -437,6 +483,7 @@ function renderHome() {
       <button class="me-btn" data-act="go" data-view="settings" aria-label="The Back Pages">${avatar(me, 'md')}</button>
     </header>
     ${callouts()}
+    ${NY ? nyCard() : ''}
 
     <section class="scorecard print print-surface" aria-label="Score">
       <div class="side">${avatar(a.id, 'lg')}<span class="body-strong">${esc(a.name)}</span></div>
@@ -616,7 +663,8 @@ function renderOver(g) {
   const card = (id) => { const p = person(g, g.secret[id]); return `<div class="reveal-card print print-surface" style="--pc:var(--c-${id})">
       ${tape(`${P(id).name}’s mystery face`)}<span class="pic">${portrait(p)}</span><b class="heading">${esc(p.name)}</b>${p.fact ? `<p class="caption">${esc(p.fact)}</p>` : ''}</div>`; };
   return `<section class="banner over ${won ? 'won' : 'lost'}">
-    ${won ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 18 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>` : ''}
+    ${won ? streamers() : ''}
+    ${won && NY ? `<div class="fw-sky" aria-hidden="true">${nyBursts()}</div>` : ''}
     <div class="winner">${avatar(g.winner, 'xl')}<span class="winner-rosette">${I.rosette}</span></div>
     <h2 class="hero">${won ? 'You named them!' : `${esc(w.name)} wins`}</h2>
     <p class="body-strong msg">${esc(msg)}</p>
@@ -945,7 +993,7 @@ function render() {
   const gm = holidayOn && HOL.giftMessage;
   if (gm && !modal && !ls.get(giftKey())) {
     ls.set(giftKey(), true);
-    modal = `<div class="gift">${I[gm.icon] || I.gift}<h2 class="title">${esc(gm.title)}</h2>
+    modal = `<div class="gift ${NY ? 'ny-gift' : ''}">${NY ? `<div class="fw-sky" aria-hidden="true">${nyBursts()}</div>${streamers()}` : ''}${I[gm.icon] || I.gift}<h2 class="title">${esc(gm.title)}</h2>
       <p class="body gift-to">${esc(P(me).name)},</p><p class="body">${esc(gm.body)}</p><p class="body gift-from">${esc(gm.from)}</p>
       <button class="btn primary wide" data-act="close">${I.album}Open the Album</button></div>`;
   }
