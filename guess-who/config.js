@@ -148,6 +148,8 @@ export const CONFIG = {
 
   // "Thinking of you" quick messages (the big button sends a heart).
   thinkingOfYou: ['Will you marry me?', 'Love you more', 'Love you better', 'Love you best'],
+  // Family quiz: how many new questions show up each day (unanswered ones carry over).
+  quizPerDay: 3,
 
   // One-tap trash talk / cheering the other player sees.
   taunts: ['😏', '🤔', '😂', '🔥', '❤️', '🙈', 'Getting warmer…', 'Nice try!', 'You’re going down 😤', 'Lucky guess…'],

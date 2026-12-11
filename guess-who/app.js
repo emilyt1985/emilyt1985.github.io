@@ -81,7 +81,7 @@ if (!P(me)) me = null;
 
 let state = null;      // shared room state
 let store = null;
-let view = 'home';     // home | game | couch | leaders | settings
+let view = 'home';     // home | game | couch | leaders | settings | quiz
 let guessMode = false;
 let showSecret = false;
 let modal = null;      // { html }
@@ -328,6 +328,11 @@ function ago(t) {
 
 // ---------- notifications for the opponent's moves ----------
 function announce(prev, next) {
+  // family quiz: the other one answered an "about each other" question I already answered
+  if (prev && me) {
+    const o = opp(me), pa = prev.quiz?.ans || {}, na = next?.quiz?.ans || {};
+    for (const id of Object.keys(na)) if (na[id][me] && na[id][o] && !pa[id]?.[o] && famQ(id)?.type === 'couple') { toast(`${P(o).name} answered a quiz question. See if you matched.`, 'is-love'); break; }
+  }
   const pg = prev?.game, g = next?.game;
   if (!g || !me || g.v !== 2) return;
   const o = opp(me), who = P(o).name;
@@ -450,6 +455,8 @@ function renderHome() {
       <div class="chips">${(CONFIG.thinkingOfYou || []).map((t) => `<button class="chip" data-act="ping" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       ${last ? `<p class="caption">Last from ${esc(P(o).name)}: ${last.text === '❤️' ? 'a heart' : `“${esc(last.text)}”`} · ${ago(last.at)}</p>` : ''}
     </section>
+
+    ${quizHomeCard()}
 
     ${notesCard()}
 
@@ -658,6 +665,174 @@ function renderLog(g) {
   </ol></details>`;
 }
 
+// ---------- family quiz ----------
+// Questions come from the family page (fam.questions). A few are dealt each day
+// into the shared room (state.quiz.dealt), so both phones get the same ones;
+// unanswered ones carry over. Answers live in state.quiz.ans[questionId][player].
+const QUIZ_PER_DAY = CONFIG.quizPerDay || 3;
+const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// same shuffled order of choices on both phones
+function seeded(seed) {
+  let h = 2166136261; for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const choicesOf = (q) => { const r = seeded(q.id); const a = [q.answer, ...(q.wrong || [])].filter(Boolean); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const quizOk = (q) => q && !q.hidden && q.q && (q.type === 'couple' || (q.answer && q.wrong?.length));
+const famQ = (id) => (fam.questions || []).find((q) => q.id === id);
+const qAns = (id) => state?.quiz?.ans?.[id] || {};
+function quizDealt() {
+  return (state?.quiz?.dealt || []).map((d) => ({ ...d, q: famQ(d.id) })).filter((d) => quizOk(d.q));
+}
+// what this phone still has to do for a question
+function quizNeeds(d, pid = me) {
+  const a = qAns(d.id);
+  if (!a[pid]) return 'answer';
+  if (d.q.type === 'couple' && a[opp(pid)] && a.match == null) return 'match';
+  return null;
+}
+const quizTodo = (pid = me) => quizDealt().filter((d) => quizNeeds(d, pid));
+const quizUndealt = () => { const got = new Set((state?.quiz?.dealt || []).map((d) => d.id)); return (fam.questions || []).filter((q) => quizOk(q) && !got.has(q.id)).sort((a, b) => a.at - b.at); };
+
+let dealing = false;
+async function maybeDeal() {
+  if (dealing || !store || !state || !fam.loaded || !me) return;
+  const today = dayKey();
+  const dealtToday = (state.quiz?.dealt || []).filter((d) => d.day === today).length;
+  if (dealtToday >= QUIZ_PER_DAY || !quizUndealt().length) return;
+  dealing = true;
+  try {
+    const fresh = quizUndealt();
+    await store.update((s) => {
+      s.quiz = s.quiz || { dealt: [], ans: {} };
+      s.quiz.dealt = s.quiz.dealt || []; s.quiz.ans = s.quiz.ans || {};
+      const have = new Set(s.quiz.dealt.map((d) => d.id));
+      const room = QUIZ_PER_DAY - s.quiz.dealt.filter((d) => d.day === today).length;
+      const add = fresh.filter((q) => !have.has(q.id)).slice(0, room);
+      if (!add.length) return false;
+      add.forEach((q) => s.quiz.dealt.push({ id: q.id, day: today }));
+    });
+  } catch (e) { console.error(e); }
+  dealing = false;
+}
+
+const quizAct = {
+  answer: (id, v) => store.update((s) => {
+    s.quiz = s.quiz || { dealt: [], ans: {} }; s.quiz.ans = s.quiz.ans || {};
+    const a = s.quiz.ans[id] = s.quiz.ans[id] || {};
+    if (a[me]) return false;
+    a[me] = { v: String(v).slice(0, 80), at: Date.now() };
+  }),
+  match: (id, yes) => store.update((s) => {
+    const a = s.quiz?.ans?.[id]; if (!a || a.match != null) return false;
+    a.match = yes; a.matchBy = me;
+  }),
+};
+
+function quizRecord() {
+  const r = { right: {}, asked: {}, matched: 0, decided: 0 };
+  PLAYERS.forEach((p) => { r.right[p.id] = 0; r.asked[p.id] = 0; });
+  for (const d of quizDealt()) {
+    const a = qAns(d.id);
+    if (d.q.type === 'couple') { if (a.match != null) { r.decided++; if (a.match) r.matched++; } continue; }
+    PLAYERS.forEach((p) => { if (a[p.id]) { r.asked[p.id]++; if (a[p.id].v === d.q.answer) r.right[p.id]++; } });
+  }
+  return r;
+}
+
+let quizShow = null; // the question I just answered, kept on screen until "Next"
+
+function quizHomeCard() {
+  const any = (fam.questions || []).some(quizOk);
+  const todo = quizTodo();
+  const waiting = quizDealt().filter((d) => d.q.type === 'couple' && qAns(d.id)[me] && !qAns(d.id)[opp(me)]).length;
+  const line = !any ? 'Questions from the family land here, a few each day'
+    : todo.length ? `${plural(todo.length, 'question')} waiting for you`
+    : waiting ? `Waiting on ${P(opp(me)).name} for ${plural(waiting, 'answer')}`
+    : quizUndealt().length ? 'All caught up. More tomorrow.' : 'All caught up. Ask the family for more.';
+  return `<div class="label-row">${tape('Family quiz')}${todo.length ? tape(`${todo.length} new`, 'tag') : ''}</div>
+    <button class="row-btn print print-surface quiz-entry" data-act="go" data-view="quiz">${I.family}<span class="row-text"><b class="body-strong">How well do you know the family?</b>
+      <small class="caption">${esc(line)}</small></span>${I.chev}</button>`;
+}
+
+const fromLine = (q) => {
+  const p = famPerson(q.from);
+  const about = q.type === 'family' && q.about ? famPerson(q.about)?.name : null;
+  return `<div class="note-from"><span class="av md" style="--pc:var(--c-rule)">${p?.photo ? `<img src="${esc(p.photo)}" alt="">` : esc((q.fromName || '?').slice(0, 1))}</span>
+    <div><b class="body-strong">${esc(q.fromName)} asks</b><small class="caption">${[q.cat, about && `About ${about}`].filter(Boolean).map(esc).join(' · ') || 'Family quiz'}</small></div></div>`;
+};
+const revealNote = (q) => (q.note ? `<div class="note-slip print-surface">${I.heart}<p><b>${esc(q.fromName)}:</b> ${esc(q.note)}</p></div>` : '');
+
+function quizCard(d) {
+  const q = d.q, a = qAns(d.id), o = opp(me), mine = a[me], theirs = a[o];
+  const head = `${fromLine(q)}<h2 class="quiz-q">${esc(q.q)}</h2>`;
+  if (q.type !== 'couple') {
+    const opts = choicesOf(q);
+    if (!mine) return `<section class="quiz-card print print-surface">${head}
+      <div class="quiz-opts">${opts.map((c, i) => `<button class="quiz-opt" data-act="quiz-pick" data-id="${d.id}" data-v="${i}"><span class="opt-key">${'ABCD'[i]}</span><span>${esc(c)}</span></button>`).join('')}</div></section>`;
+    const right = mine.v === q.answer;
+    return `<section class="quiz-card print print-surface ${right ? 'is-right' : 'is-wrong'}">${head}
+      <div class="quiz-result"><span class="stamp ${right ? 'yes' : 'no'}">${right ? I.check : I.cross}${right ? 'Right' : 'Not quite'}</span></div>
+      <div class="quiz-opts is-done">${opts.map((c, i) => {
+        const cls = c === q.answer ? 'right' : c === mine.v ? 'wrong' : '';
+        const who = [c === mine.v && avatar(me, 'xs'), theirs && c === theirs.v && avatar(o, 'xs')].filter(Boolean).join('');
+        return `<div class="quiz-opt ${cls}"><span class="opt-key">${c === q.answer ? I.check : c === mine.v ? I.cross : 'ABCD'[i]}</span><span>${esc(c)}</span><span class="opt-who">${who}</span></div>`;
+      }).join('')}</div>
+      <p class="caption">${theirs ? `${esc(P(o).name)} ${theirs.v === q.answer ? (right ? 'got it right too' : 'got it right') : 'picked “' + esc(theirs.v) + '”'}.` : `${esc(P(o).name)} hasn’t answered this one yet.`}</p>
+      ${revealNote(q)}</section>`;
+  }
+  // about each other: both answer, then decide together if they matched
+  const aboutWho = q.about && q.about !== 'either' ? q.about : null;
+  const prompt = !aboutWho ? 'Answer it your way. You’ll see both answers once you’ve each sent one.'
+    : aboutWho === me ? `It’s about you. ${esc(P(o).name)} is guessing what you’ll say.`
+    : `It’s about ${esc(P(o).name)}. Guess what they’ll say.`;
+  if (!mine) return `<section class="quiz-card print print-surface">${head}
+    <p class="caption">${prompt}</p>
+    <form data-form="quiz" data-id="${d.id}" class="quiz-form"><textarea id="qa" class="field" rows="2" maxlength="80" placeholder="Your answer"></textarea>
+    <button class="btn primary wide">${I.check}Send My Answer</button></form></section>`;
+  const both = (id) => `<div class="quiz-pair-one" style="--pc:var(--c-${id})">${avatar(id, 'sm')}<b class="body-strong">${esc(P(id).name)}</b><p class="quiz-said">${a[id] ? `“${esc(a[id].v)}”` : '<span class="caption">Hasn’t answered yet</span>'}</p></div>`;
+  return `<section class="quiz-card print print-surface">${head}
+    <div class="quiz-pair">${both(me)}${both(o)}</div>
+    ${!theirs ? `<p class="caption">Your answer is in. You’ll see ${esc(P(o).name)}’s as soon as they answer.</p>`
+      : a.match == null ? `<h3 class="heading center-text">Did you match?</h3>
+        <div class="row"><button class="btn primary" data-act="quiz-match" data-id="${d.id}" data-v="yes">${I.heart}We Matched</button><button class="btn secondary" data-act="quiz-match" data-id="${d.id}" data-v="no">Not Quite</button></div>`
+      : `<div class="quiz-result"><span class="stamp ${a.match ? 'yes' : 'no'}">${a.match ? I.heart : I.cross}${a.match ? 'Matched' : 'Not quite'}</span></div>`}
+    ${theirs ? revealNote(q) : ''}</section>`;
+}
+
+function renderQuiz() {
+  const todo = quizTodo();
+  if (quizShow && !quizDealt().some((d) => d.id === quizShow)) quizShow = null;
+  const cur = quizShow ? quizDealt().find((d) => d.id === quizShow) : todo[0];
+  const r = quizRecord();
+  const o = opp(me);
+  const any = (fam.questions || []).some(quizOk);
+  const left = todo.filter((d) => d.id !== cur?.id).length;
+  let body;
+  if (!fam.loaded) body = `<div class="empty-state panel">${I.family}<p class="caption">Opening the family quiz…</p></div>`;
+  else if (!any) body = `<section class="quiz-card print print-surface center-text quiz-empty">${I.family}<h2 class="title">No questions yet</h2>
+      <p class="body">When the family sends quiz questions from the family page, ${QUIZ_PER_DAY} new ones show up here each day.</p></section>`;
+  else if (!cur) {
+    const waiting = quizDealt().filter((d) => d.q.type === 'couple' && qAns(d.id)[me] && !qAns(d.id)[o]);
+    body = `<section class="quiz-card print print-surface center-text quiz-empty">${I.rosette}<h2 class="title">All caught up</h2>
+      <p class="body">${quizUndealt().length ? `${QUIZ_PER_DAY} more questions tomorrow.` : 'That’s every question the family has sent so far. New ones show up as they come in.'}</p>
+      ${waiting.length ? `<p class="caption">Waiting on ${esc(P(o).name)} for ${plural(waiting.length, 'answer')}.</p>` : ''}</section>`;
+  } else body = `${quizCard(cur)}
+    ${quizShow ? `<button class="btn primary wide" data-act="quiz-next">${left ? `Next Question (${left} left)` : 'Done for Now'}</button>` : ''}`;
+  const past = quizDealt().filter((d) => !quizNeeds(d) && d.id !== cur?.id).reverse().slice(0, 12);
+  return `<header class="hud quiz-hud"><button class="hud-back" data-act="go" data-view="home" aria-label="Back to home">${I.back}<span class="body-strong hud-back-label">Home</span></button>
+      <div class="hud-center"><b class="body-strong">Family Quiz</b></div>
+      <span class="quiz-score">${PLAYERS.map((p) => `<span class="count">${avatar(p.id, 'xs')}<b class="num-sm">${r.right[p.id]}</b></span>`).join('')}</span></header>
+    <div class="screen quiz">
+      ${body}
+      ${past.length ? `${tape('Earlier questions')}<ul class="recent print print-surface quiz-past">${past.map((d) => {
+        const a = qAns(d.id);
+        const res = d.q.type === 'couple' ? (a.match == null ? (a[o] ? 'Did you match?' : `Waiting on ${P(o).name}`) : a.match ? 'You matched' : 'Didn’t match')
+          : PLAYERS.map((p) => (a[p.id] ? `${P(p.id).name} ${a[p.id].v === d.q.answer ? 'right' : 'wrong'}` : `${P(p.id).name} not yet`)).join(' · ');
+        return `<li><button class="quiz-past-btn" data-act="quiz-open" data-id="${d.id}"><div><b class="body-strong">${esc(d.q.q)}</b><small class="caption">${esc(d.q.fromName)} · ${esc(res)}</small></div>${I.chev}</button></li>`;
+      }).join('')}</ul>` : ''}
+    </div>`;
+}
+
 // ---- results history: Bragging Rights ----
 function renderLeaders() {
   const { r, total } = record();
@@ -690,6 +865,13 @@ function renderLeaders() {
         ['Average questions per win', (id) => (r[id].wins ? (r[id].qSum / r[id].wins).toFixed(1) : '–')],
       ].map(([label, f]) => `<div class="st-row"><span class="body">${label}</span>${PLAYERS.map((p) => `<b class="num-sm">${f(p.id)}</b>`).join('')}</div>`).join('')}
     </section>` : ''}
+
+    ${((qr) => qr.asked[PLAYERS[0].id] + qr.asked[PLAYERS[1].id] + qr.decided ? `${tape('Family quiz')}
+    <section class="stats print print-surface">
+      <div class="st-row st-head"><span></span>${PLAYERS.map((p) => `<span>${avatar(p.id, 'xs')}<b class="body-strong">${esc(p.name)}</b></span>`).join('')}</div>
+      <div class="st-row"><span class="body">Right answers</span>${PLAYERS.map((p) => `<b class="num-sm">${qr.right[p.id]} of ${qr.asked[p.id]}</b>`).join('')}</div>
+      ${qr.decided ? `<div class="st-row quiz-team"><span class="body">Matched each other</span><b class="num-sm">${qr.matched} of ${qr.decided}</b></div>` : ''}
+    </section>` : '')(quizRecord())}
 
     ${h.length ? `${tape('Past albums')}<ul class="recent print print-surface">
       ${h.slice(0, 15).map((x) => {
@@ -744,6 +926,7 @@ function render() {
   const val = focus ? document.activeElement.value : null;
   const stakesVal = document.getElementById('stakes')?.value;
   const qVal = document.getElementById('q')?.value;
+  const qaVal = document.getElementById('qa')?.value;
   const openLog = document.querySelector('details.log')?.open;
 
   if (!me) { app.innerHTML = renderWho(); return; }
@@ -758,7 +941,7 @@ function render() {
   }
   checkPings();
   if (view === 'home') markNotesSeen();
-  const body = { home: renderHome, game: renderGame, couch: renderCouch, leaders: renderLeaders, settings: renderSettings }[view]();
+  const body = { home: renderHome, game: renderGame, couch: renderCouch, leaders: renderLeaders, settings: renderSettings, quiz: renderQuiz }[view]();
   const showTabs = view === 'home' || view === 'leaders' || view === 'settings';
   document.documentElement.dataset.view = view;
   app.innerHTML = body + (showTabs ? nav() : '') + (modal ? `<div class="modal-bg" data-act="close"><div class="modal print-surface" role="dialog" aria-modal="true">${modal}</div></div>` : '');
@@ -766,6 +949,7 @@ function render() {
   // keep typed text across live re-renders
   if (stakesVal && document.getElementById('stakes')) document.getElementById('stakes').value = stakesVal;
   if (qVal && document.getElementById('q')) document.getElementById('q').value = qVal;
+  if (qaVal && document.getElementById('qa')) document.getElementById('qa').value = qaVal;
   if (openLog && document.querySelector('details.log')) document.querySelector('details.log').open = true;
   if (focus && document.getElementById(focus)) { const el = document.getElementById(focus); el.focus(); if (val != null) el.value = val; }
   // reserve room under the album for the bottom turn panel, however tall it is right now
@@ -812,8 +996,8 @@ app.addEventListener('click', async (e) => {
   if (!['card', 'ping', 'answer', 'quick', 'autoflip', 'new', 'rematch', 'couch-new', 'guess-yes', 'couch-guess', 'go', 'close', 'sound'].includes(a)) feel('tap', 'light');
 
   switch (a) {
-    case 'be': me = el.dataset.id; ls.set('gw.me', me); lastNeedsMe = null; render(); break;
-    case 'go': feel(el.dataset.view === 'home' ? 'back' : 'tap', 'light'); view = el.dataset.view; guessMode = false; render(); window.scrollTo(0, 0); break;
+    case 'be': me = el.dataset.id; ls.set('gw.me', me); lastNeedsMe = null; render(); maybeDeal(); break;
+    case 'go': feel(el.dataset.view === 'home' ? 'back' : 'tap', 'light'); view = el.dataset.view; guessMode = false; quizShow = null; render(); window.scrollTo(0, 0); break;
     case 'stake': document.getElementById('stakes').value = v; break;
     case 'new': {
       const stakes = document.getElementById('stakes')?.value.trim();
@@ -898,6 +1082,16 @@ app.addEventListener('click', async (e) => {
     case 'forfeit-yes': modal = null; await act.forfeit(); break;
     case 'close': feel('back', 'light'); modal = null; loveSince = null; render(); break;
     case 'nudge': nudge(); break;
+    case 'quiz-pick': {
+      const d = quizDealt().find((x) => x.id === el.dataset.id); if (!d) break;
+      const c = choicesOf(d.q)[+v];
+      quizShow = d.id;
+      feel(c === d.q.answer ? 'reward' : 'error', c === d.q.answer ? 'success' : 'error');
+      await quizAct.answer(d.id, c); render(); break;
+    }
+    case 'quiz-match': feel(v === 'yes' ? 'reward' : 'tap', v === 'yes' ? 'success' : 'light'); quizShow = el.dataset.id; await quizAct.match(el.dataset.id, v === 'yes'); render(); break;
+    case 'quiz-next': feel('tap', 'light'); quizShow = null; render(); window.scrollTo(0, 0); break;
+    case 'quiz-open': feel('tap', 'light'); quizShow = el.dataset.id; render(); window.scrollTo(0, 0); break;
     case 'sound': Sound.toggle(); haptic('light'); render(); break;
     case 'copy': try { await navigator.clipboard.writeText(v); toast('Link copied. Paste it into a text or email.'); } catch { prompt('Copy this link:', v); } break;
     case 'notify':
@@ -909,6 +1103,14 @@ app.addEventListener('click', async (e) => {
 
 app.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (e.target.dataset.form === 'quiz') {
+    const t = document.getElementById('qa').value.trim();
+    if (!t) return document.getElementById('qa').focus();
+    document.getElementById('qa').value = ''; document.activeElement?.blur();
+    feel('confirm', 'medium'); quizShow = e.target.dataset.id;
+    await quizAct.answer(e.target.dataset.id, t); render(); window.scrollTo(0, 0);
+    return;
+  }
   if (e.target.dataset.form === 'ask') {
     const input = document.getElementById('q');
     const t = input.value.trim();
@@ -939,6 +1141,7 @@ app.addEventListener('submit', async (e) => {
     }
     patchOnly = false;
     render();
+    maybeDeal();
   });
   render();
   mediaStore(CONFIG).then((m) => { mstore = m; render(); });
@@ -949,6 +1152,7 @@ app.addEventListener('submit', async (e) => {
     fam = Object.assign(d, { loaded: true });
     if (hadData && me) for (const n of myNotes()) if (!before.has(n.id)) toast(`New note from ${n.fromName}`, 'is-love');
     if (!patchOnly) render();
+    maybeDeal();
   }, CONFIG.questionsCode, () => ({ v: 1, questions: [], notes: [] }));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
 })();

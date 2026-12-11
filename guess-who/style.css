@@ -477,6 +477,45 @@ html[data-view="game"] .dock, html[data-view="couch"] .dock { bottom: 0; padding
 .fam .empty-state { padding: var(--s5) var(--s4); border: var(--hair) dashed var(--c-rule); border-radius: var(--radius); }
 
 /* ============================================================
+   Family quiz
+   ============================================================ */
+.quiz-hud .quiz-score { justify-self: end; display: flex; gap: var(--s3); }
+.screen.quiz { padding-top: var(--s4); padding-bottom: calc(env(safe-area-inset-bottom) + var(--s7)); }
+.quiz-card { display: grid; gap: var(--s4); padding: var(--s4); }
+.quiz-q { font: var(--fw-display) var(--fs-heading)/var(--lh-heading) var(--f-display); letter-spacing: var(--tr-heading); font-variation-settings: var(--soft); }
+.quiz-opts { display: grid; gap: var(--s2); }
+.quiz-opt { display: flex; align-items: center; gap: var(--s3); min-height: var(--button-h); padding: var(--s2) var(--s3); text-align: left;
+  background: var(--c-print); color: var(--c-ink); border: var(--line); border-radius: var(--radius); box-shadow: var(--depth-button);
+  font: var(--fw-semibold) var(--fs-body)/var(--lh-body) var(--f-ui); transition: transform var(--t-micro) var(--e-press), box-shadow var(--t-micro) var(--e-press); }
+button.quiz-opt:active { transform: translateY(var(--press-y)) scale(var(--press-scale)); box-shadow: var(--depth-button-pressed); }
+.opt-key { display: grid; place-items: center; flex: none; width: var(--s6); height: var(--s6); border: var(--line-soft); border-radius: var(--radius); background: var(--c-photo-back);
+  font: var(--fw-bold) var(--fs-label) var(--f-ui); color: var(--c-ink-soft); }
+.opt-key .ico { width: var(--s4); height: var(--s4); }
+.quiz-opts.is-done .quiz-opt { box-shadow: none; border: var(--line-soft); color: var(--c-ink-soft); }
+.quiz-opts.is-done .quiz-opt.right { border: var(--ring) solid var(--c-success); color: var(--c-ink); }
+.quiz-opts.is-done .quiz-opt.right .opt-key { background: var(--c-success); border-color: var(--c-success); color: var(--c-print); }
+.quiz-opts.is-done .quiz-opt.wrong { border: var(--ring) solid var(--c-danger); text-decoration: line-through; text-decoration-color: var(--c-danger); }
+.quiz-opts.is-done .quiz-opt.wrong .opt-key { background: var(--c-danger); border-color: var(--c-danger); color: var(--c-print); }
+.opt-who { margin-left: auto; display: flex; gap: var(--s1); }
+.quiz-result { display: flex; justify-content: center; }
+.quiz-result .stamp { font-size: var(--fs-heading); transform: rotate(var(--print-tilt)); animation: beat var(--t-celebrate) var(--e-snap); }
+.quiz-result .stamp .ico { width: var(--s5); height: var(--s5); }
+.quiz-form { display: grid; gap: var(--s3); }
+.quiz-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+.quiz-pair-one { display: grid; justify-items: center; align-content: start; gap: var(--s1); padding: var(--s3); text-align: center;
+  border: var(--line-soft); border-top: var(--s1) solid var(--pc); border-radius: var(--radius); background: var(--c-photo-back); }
+.quiz-said { font: var(--fw-display) var(--fs-body)/var(--lh-body) var(--f-display); font-variation-settings: var(--soft); overflow-wrap: anywhere; }
+.quiz-card .row .btn { padding: 0 var(--s3); }
+.quiz-empty { justify-items: center; padding: var(--s6) var(--s4); }
+.quiz-empty > .ico { width: var(--s7); height: var(--s7); color: var(--c-ink-soft); }
+.quiz-past li { padding: 0; }
+.quiz-past-btn { flex: 1; display: flex; align-items: center; gap: var(--s3); min-height: var(--touch); padding: var(--s3) var(--s4); background: none; border: 0; text-align: left; color: var(--c-ink); }
+.quiz-past-btn div { flex: 1; display: grid; min-width: 0; }
+.quiz-past-btn > .ico { color: var(--c-ink-soft); }
+.st-row.quiz-team { grid-template-columns: 1.6fr 2fr; }
+@media (min-width: 768px) { .screen.quiz { max-width: calc(var(--button-max) * 1.6); } }
+
+/* ============================================================
    Christmas: a seasonal page in the same album
    ============================================================ */
 .theme-christmas .lockup-tape { background: var(--c-secondary); }
