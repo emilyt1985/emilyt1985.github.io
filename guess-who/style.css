@@ -172,6 +172,7 @@ button.row-btn.print, .list { border: var(--line-soft); }
   transition: transform var(--t-standard) var(--e-snap); }
 .love-btn:active { transform: translateY(var(--press-y)) scale(var(--press-scale)); box-shadow: var(--depth-button-pressed); transition-duration: var(--t-micro); }
 .love-btn > .body-strong { flex: 1; }
+.love-form { margin-top: var(--s3); }
 .love-btn .hero-heart { width: var(--s6); height: var(--s6); }
 .love-btn.sent .hero-heart, .chip.sent { animation: beat var(--t-celebrate) var(--e-snap); }
 @keyframes beat { 30% { transform: scale(1.4); } 60% { transform: scale(0.92); } }

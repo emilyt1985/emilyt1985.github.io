@@ -160,17 +160,18 @@ function deal() {
   };
 }
 
-function startGame(stakes) {
-  return store.update((s) => {
-    const [a, b] = PLAYERS.map((p) => p.id);
-    s.game = Object.assign(deal(), {
+function freshGame(stakes) {
+  const [a, b] = PLAYERS.map((p) => p.id);
+  return Object.assign(deal(), {
       phase: 'play',
       q: { [a]: null, [b]: null },        // my question waiting for an answer
       unseen: { [a]: null, [b]: null },   // log index of an answer I haven't reviewed
       lock: { [a]: false, [b]: false },   // gentle rules: no guessing again until your next answer
       log: [], stakes: stakes || '', startedBy: me,
     });
-  });
+}
+function startGame(stakes) {
+  return store.update((s) => { s.game = freshGame(stakes); });
 }
 
 function finish(g, s, winner, how) {
@@ -231,6 +232,11 @@ const act = {
     const g = live(s); if (!g) return false;
     g.log.push({ kind: 'forfeit', by: me, at: Date.now() });
     finish(g, s, opp(me), 'forfeit');
+  }),
+  // start the same game over: new board and mystery faces, nothing goes on Bragging Rights
+  restart: () => store.update((s) => {
+    const g = live(s); if (!g) return false;
+    s.game = Object.assign(freshGame(g.stakes), { restartedBy: me });
   }),
 };
 
@@ -344,7 +350,7 @@ function announce(prev, next) {
       if (e.kind === 'guess' && !e.correct) toast(`${who} named ${person(g, e.pid).name}. Wrong face.`);
     }
     if (!pg.q?.[o] && g.q?.[o]) toast(`${who} asked you a question`);
-  }
+  } else if (pg && g.restartedBy === o) { guessMode = false; showSecret = false; toast(`${who} started the game over. New board, new mystery faces.`); }
   const nm = needsMe(g);
   if (nm && lastNeedsMe === false) {
     navigator.vibrate?.(120);
@@ -453,6 +459,7 @@ function renderHome() {
     <section class="panel love-panel">
       <button class="love-btn" data-act="ping" data-v="❤️">${avatar(o, 'md')}<span class="body-strong">Send ${esc(P(o).name)} your love</span>${I.heart}</button>
       <div class="chips">${(CONFIG.thinkingOfYou || []).map((t) => `<button class="chip" data-act="ping" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <form class="ask love-form" data-form="love"><input id="lv" class="field" maxlength="120" placeholder="Or write your own…" autocomplete="off" enterkeyhint="send" aria-label="Your own message for ${esc(P(o).name)}"><button class="btn primary">Send</button></form>
       ${last ? `<p class="caption">Last from ${esc(P(o).name)}: ${last.text === '❤️' ? 'a heart' : `“${esc(last.text)}”`} · ${ago(last.at)}</p>` : ''}
     </section>
 
@@ -545,6 +552,7 @@ function renderGame() {
         ${renderLog(g)}
         ${!over ? `${tape(`Tease ${P(o).name}`)}
           <section class="panel taunts"><div class="chips">${CONFIG.taunts.map((t) => `<button class="chip" data-act="taunt" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></section>
+          <button class="btn secondary wide" data-act="restart">${I.turn}Start Over</button>
           <button class="btn quiet danger wide" data-act="forfeit">Close This Album</button>` : ''}
       </div>
       <div class="dock print-surface">${over ? overDock(g) : dock(g)}</div>
@@ -928,6 +936,7 @@ function render() {
   const stakesVal = document.getElementById('stakes')?.value;
   const qVal = document.getElementById('q')?.value;
   const qaVal = document.getElementById('qa')?.value;
+  const lvVal = document.getElementById('lv')?.value;
   const openLog = document.querySelector('details.log')?.open;
 
   if (!me) { app.innerHTML = renderWho(); return; }
@@ -951,6 +960,7 @@ function render() {
   if (stakesVal && document.getElementById('stakes')) document.getElementById('stakes').value = stakesVal;
   if (qVal && document.getElementById('q')) document.getElementById('q').value = qVal;
   if (qaVal && document.getElementById('qa')) document.getElementById('qa').value = qaVal;
+  if (lvVal && document.getElementById('lv')) document.getElementById('lv').value = lvVal;
   if (openLog && document.querySelector('details.log')) document.querySelector('details.log').open = true;
   if (focus && document.getElementById(focus)) { const el = document.getElementById(focus); el.focus(); if (val != null) el.value = val; }
   // reserve room under the album for the bottom turn panel, however tall it is right now
@@ -1081,6 +1091,9 @@ app.addEventListener('click', async (e) => {
     case 'forfeit': return confirmModal(ask('Close this album?', `${esc(P(opp(me)).name)} gets the win, and both mystery faces are shown.`,
       `<button class="btn primary wide" data-act="forfeit-yes">${I.cross}Close the Album</button>`, 'Keep Playing', true));
     case 'forfeit-yes': modal = null; await act.forfeit(); break;
+    case 'restart': return confirmModal(ask('Start over?', `You and ${esc(P(opp(me)).name)} both get a fresh board and new mystery faces. This game won’t count on Bragging Rights.`,
+      `<button class="btn primary wide" data-act="restart-yes">${I.turn}Start Over</button>`, 'Keep Playing'));
+    case 'restart-yes': feel('confirm', 'medium'); modal = null; guessMode = false; showSecret = false; await act.restart(); render(); window.scrollTo(0, 0); toast('A fresh album is open.'); break;
     case 'close': feel('back', 'light'); modal = null; loveSince = null; render(); break;
     case 'nudge': nudge(); break;
     case 'quiz-pick': {
@@ -1110,6 +1123,15 @@ app.addEventListener('submit', async (e) => {
     document.getElementById('qa').value = ''; document.activeElement?.blur();
     feel('confirm', 'medium'); quizShow = e.target.dataset.id;
     await quizAct.answer(e.target.dataset.id, t); render(); window.scrollTo(0, 0);
+    return;
+  }
+  if (e.target.dataset.form === 'love') {
+    const input = document.getElementById('lv');
+    const t = input.value.trim();
+    if (!t) return input.focus();
+    input.value = ''; input.blur();
+    feel('confirm', 'medium');
+    await sendPing(t); toast(`Love sent to ${P(opp(me)).name}`, 'is-love');
     return;
   }
   if (e.target.dataset.form === 'ask') {
