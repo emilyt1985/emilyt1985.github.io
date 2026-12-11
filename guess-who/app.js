@@ -746,9 +746,9 @@ function quizHomeCard() {
   const todo = quizTodo();
   const waiting = quizDealt().filter((d) => d.q.type === 'couple' && qAns(d.id)[me] && !qAns(d.id)[opp(me)]).length;
   const line = !any ? 'Questions from the family land here, a few each day'
-    : todo.length ? `${plural(todo.length, 'question')} waiting for you`
+    : todo.length ? `${plural(todo.length, 'question')} waiting for you · ${QUIZ_PER_DAY} new each day`
     : waiting ? `Waiting on ${P(opp(me)).name} for ${plural(waiting, 'answer')}`
-    : quizUndealt().length ? 'All caught up. More tomorrow.' : 'All caught up. Ask the family for more.';
+    : quizUndealt().length ? `All caught up. ${QUIZ_PER_DAY} more tomorrow.` : 'All caught up. Ask the family for more.';
   return `<div class="label-row">${tape('Family quiz')}${todo.length ? tape(`${todo.length} new`, 'tag') : ''}</div>
     <button class="row-btn print print-surface quiz-entry" data-act="go" data-view="quiz">${I.family}<span class="row-text"><b class="body-strong">How well do you know the family?</b>
       <small class="caption">${esc(line)}</small></span>${I.chev}</button>`;
@@ -814,7 +814,7 @@ function renderQuiz() {
   else if (!cur) {
     const waiting = quizDealt().filter((d) => d.q.type === 'couple' && qAns(d.id)[me] && !qAns(d.id)[o]);
     body = `<section class="quiz-card print print-surface center-text quiz-empty">${I.rosette}<h2 class="title">All caught up</h2>
-      <p class="body">${quizUndealt().length ? `${QUIZ_PER_DAY} more questions tomorrow.` : 'That’s every question the family has sent so far. New ones show up as they come in.'}</p>
+      <p class="body">${quizUndealt().length ? `That’s today’s ${QUIZ_PER_DAY}. Come back tomorrow for ${QUIZ_PER_DAY} more.` : 'That’s every question the family has sent so far. New ones show up as they come in.'}</p>
       ${waiting.length ? `<p class="caption">Waiting on ${esc(P(o).name)} for ${plural(waiting.length, 'answer')}.</p>` : ''}</section>`;
   } else body = `${quizCard(cur)}
     ${quizShow ? `<button class="btn primary wide" data-act="quiz-next">${left ? `Next Question (${left} left)` : 'Done for Now'}</button>` : ''}`;
@@ -823,6 +823,7 @@ function renderQuiz() {
       <div class="hud-center"><b class="body-strong">Family Quiz</b></div>
       <span class="quiz-score">${PLAYERS.map((p) => `<span class="count">${avatar(p.id, 'xs')}<b class="num-sm">${r.right[p.id]}</b></span>`).join('')}</span></header>
     <div class="screen quiz">
+      ${any && cur ? `<p class="caption center-text quiz-rule">${QUIZ_PER_DAY} new questions each day.</p>` : ''}
       ${body}
       ${past.length ? `${tape('Earlier questions')}<ul class="recent print print-surface quiz-past">${past.map((d) => {
         const a = qAns(d.id);
