@@ -91,8 +91,8 @@ export const CONFIG = {
       // Shown once on each phone the first time it's opened during this theme.
       giftMessage: {
         icon: 'gift',
-        title: 'Merry Christmas!',
-        body: 'A game made just for you two, starring the whole family. Play from anywhere, any time. Loser wraps the presents.',
+        title: 'Merry Christmas',
+        body: 'Every face in this album is someone who loves you. We made it so the two of you can play, tease and send each other love from anywhere, and so the rest of us are only a tap away, with notes, photos and questions of our own. Wherever you are this year, you’re never far from each other, or from us.',
         from: 'Love, your family',
       },
       stakesIdeas: ['Loser wraps the presents', 'Winner gets the first cookie', 'Loser makes the hot cocoa', 'Winner picks the Christmas movie', 'Loser does the dishes after dinner'],
