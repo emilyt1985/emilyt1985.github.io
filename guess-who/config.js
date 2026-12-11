@@ -80,28 +80,45 @@ export const CONFIG = {
   // who get that link can't reach your parents' game. Make it long too.
   questionsCode: 'questions-9nl1n20jf80duowkd0b5',
 
-  // ---- Holiday theme -----------------------------------------
-  // on: true (always), 'auto' (Nov 20 - Jan 6 only) or false (off).
-  // Anything set here replaces the normal value while it's on.
-  holiday: {
-    on: true,
-    theme: 'christmas',
-    subtitle: 'The Christmas Album',
-    logo: '🎄',
-    confetti: ['❄️', '🎁', '⭐️', '🎄', '❄️', '🔔', '🎁', '⭐️'],
-    // Shown once on each phone the first time it's opened.
-    giftMessage: {
-      title: 'Merry Christmas!',
-      body: 'A game made just for you two, starring the whole family. Play from anywhere, any time. Loser wraps the presents.',
-      from: 'Love, your family',
+  // ---- Holiday themes ----------------------------------------
+  // Each one switches itself on and off by date (month-day, both days included).
+  // Anything set in a theme replaces the normal value while it's on.
+  // To preview one early, add &theme=newyear (or christmas) to the link.
+  holidays: [
+    {
+      theme: 'christmas', from: '11-20', to: '12-30',
+      subtitle: 'The Christmas Album',
+      // Shown once on each phone the first time it's opened during this theme.
+      giftMessage: {
+        icon: 'gift',
+        title: 'Merry Christmas',
+        body: 'Every face in this album is someone who loves you. We made it so the two of you can play, tease and send each other love from anywhere, and so the rest of us are only a tap away, with notes, photos and questions of our own. Wherever you are this year, you’re never far from each other, or from us.',
+        from: 'Love, your family',
+      },
+      stakesIdeas: ['Loser wraps the presents', 'Winner gets the first cookie', 'Loser makes the hot cocoa', 'Winner picks the Christmas movie', 'Loser does the dishes after dinner'],
+      taunts: ['🎄', '🎅', '❄️', '😏', '🤔', '😂', 'Ho ho NO 🎅', 'Someone’s on the naughty list…', 'Getting warmer… like cocoa ☕️', 'Lucky guess, Scrooge'],
+      winMessages: {
+        valerie: ['Valerie sleighs it again.', 'All she wanted for Christmas was this win.', 'Valerie gets the cookie. Bobby gets coal.'],
+        bobby: ['Bobby sleighs it.', 'The Closer closes, even at Christmas.', 'Bobby unwraps another win.'],
+      },
     },
-    stakesIdeas: ['Loser wraps the presents', 'Winner gets the first cookie', 'Loser makes the hot cocoa', 'Winner picks the Christmas movie', 'Loser does the dishes after dinner'],
-    taunts: ['🎄', '🎅', '❄️', '😏', '🤔', '😂', 'Ho ho NO 🎅', 'Someone’s on the naughty list…', 'Getting warmer… like cocoa ☕️', 'Lucky guess, Scrooge'],
-    winMessages: {
-      valerie: ['Valerie sleighs it again.', 'All she wanted for Christmas was this win.', 'Valerie gets the cookie. Bobby gets coal.'],
-      bobby: ['Bobby sleighs it.', 'The Closer closes, even at Christmas.', 'Bobby unwraps another win.'],
+    {
+      theme: 'newyear', from: '12-31', to: '01-06',
+      subtitle: 'The New Year Album',
+      giftMessage: {
+        icon: 'cheers',
+        title: 'Happy New Year',
+        body: 'A fresh page in the family album. Same faces, same game, a whole new year of bragging rights. Here’s to more good guesses.',
+        from: 'Love, your family',
+      },
+      stakesIdeas: ['Winner picks the New Year’s Eve movie', 'Loser stays up until midnight', 'Loser makes the first coffee of the year', 'Winner picks a resolution for the loser', 'Loser does the dishes after the party'],
+      taunts: ['🥂', '🎆', '⏳', '😏', '🤔', '😂', 'New year, same winner', 'My resolution: beat you', 'Counting down to your loss…', 'Should old guesses be forgot…'],
+      winMessages: {
+        valerie: ['Valerie rings in the new year with a win.', 'First win of the year: Valerie.', 'Valerie’s resolution: keep winning. So far, so good.'],
+        bobby: ['Bobby rings in the new year with a win.', 'The Closer starts the year strong.', 'Bobby’s resolution: keep winning. So far, so good.'],
+      },
     },
-  },
+  ],
 
   // ---- Online play (two phones, two places) -----------------
   // Paste your Firebase web config here (see guess-who/README.md).

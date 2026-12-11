@@ -18,6 +18,7 @@ export const I = {
   cross: ic('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke-width="2.75"/>'),
   maybe: ic('<path d="M9.2 9.2a2.9 2.9 0 1 1 3.9 2.7c-.7.3-1.1.9-1.1 1.6v.5" stroke-width="2.5"/><circle cx="12" cy="17.6" r=".6" fill="currentColor" stroke-width="1.6"/>'),
   warn: ic('<path class="f-paper" d="M12 4 21 19.5H3Z"/><path d="M12 10v4.5" stroke-width="2.5"/><circle cx="12" cy="17" r=".5" fill="currentColor"/>'),
+  cheers: ic('<g class="glass-l"><g transform="rotate(-14 7.5 12)"><path class="f-reward" d="M5 4.5h5l-.6 5.6a1.9 1.9 0 0 1-3.8 0Z"/><path d="M7.5 12v6.5M5.5 18.5h4"/></g></g><g class="glass-r"><g transform="rotate(14 16.5 12)"><path class="f-reward" d="M14 4.5h5l-.6 5.6a1.9 1.9 0 0 1-3.8 0Z"/><path d="M16.5 12v6.5M14.5 18.5h4"/></g></g><path class="sparks" stroke-width="1.6" d="M12 1.8v1.8M9.6 2.6l.8 1.3M14.4 2.6l-.8 1.3"/>'),
   gift: ic('<rect class="f-primary" x="4" y="10" width="16" height="10" rx="1"/><rect class="f-paper" x="3" y="7" width="18" height="4" rx="1"/><path d="M12 7v13M12 7c-1.5-3.5-5.5-3.5-5-1 .3 1.2 2.5 1 5 1Zm0 0c1.5-3.5 5.5-3.5 5-1-.3 1.2-2.5 1-5 1Z"/>'),
   play: ic('<path class="f-print" d="M8.5 6v12l9.5-6Z"/>'),
   pause: ic('<path d="M9 6.5v11M15 6.5v11" stroke-width="3"/>'),

@@ -2,19 +2,60 @@ import { CONFIG } from './config.js';
 import { faceSVG } from './faces.js';
 import { connectStore, mediaStore } from './store.js';
 import { ic, I } from './icons.js';
+import { activeHoliday } from './season.js';
 
-// ---------- holiday theme ----------
-const HOL = CONFIG.holiday;
-const holidayOn = (() => {
-  if (!HOL || !HOL.on) return false;
-  if (HOL.on !== 'auto') return true;
-  const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
-  return (m === 11 && day >= 20) || m === 12 || (m === 1 && day <= 6);
-})();
+// ---------- holiday themes ----------
+const HOL = activeHoliday(CONFIG.holidays);
+const holidayOn = !!HOL;
+// the year the season started in (New Year runs Dec 31 into January)
+const holYear = (() => { const d = new Date(); return d.getFullYear() - (HOL && HOL.from > HOL.to && d.getMonth() < 6 ? 1 : 0); })();
+// Christmas 2026 keeps the original key so phones that already saw that note don't see it again
+const giftKey = () => (HOL.theme === 'christmas' && holYear === 2026 ? 'gw.gift.' + me : `gw.gift.${HOL.theme}.${holYear}.${me}`);
 if (holidayOn) {
   for (const k of ['subtitle', 'stakesIdeas', 'taunts', 'winMessages']) if (HOL[k]) CONFIG[k] = HOL[k];
-  document.documentElement.classList.add('theme-' + (HOL.theme || 'holiday'));
+  document.documentElement.classList.add('theme-' + HOL.theme);
 }
+// New Year: a tear-off desk calendar on Home. On Dec 31 it shows the last page of the
+// year with a countdown; from midnight, the page tears away to reveal the new year.
+const NY = HOL?.theme === 'newyear';
+const nyYear = holYear + 1;
+const nyMidnight = new Date(nyYear, 0, 1).getTime();
+const nyEve = new Date(nyYear - 1, 11, 31).toLocaleDateString('en-US', { weekday: 'long' });
+let nyIntro = true; // the tear plays once each time the app is opened, not on every refresh
+// thin strips of cut paper that flutter down when a page tears
+const paperStrips = (n = 16) => `<div class="strips" aria-hidden="true">${Array.from({ length: n }, (_, i) => {
+  const r = (k) => (Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1, a = Math.abs(r(1)), b = r(2), c = Math.abs(r(3));
+  return `<i style="--x:${(8 + a * 84).toFixed(0)}%;--dx:${(b * 60).toFixed(0)}px;--r:${(b * 720).toFixed(0)}deg;--d:${(c * 500).toFixed(0)}ms;--h:${(8 + c * 8).toFixed(0)}px"></i>`;
+}).join('')}</div>`;
+function nyCountdown(left = nyMidnight - Date.now()) {
+  if (left < 60000) return `Less than a minute until ${nyYear}`;
+  const h = Math.floor(left / 3600000), m = Math.ceil((left % 3600000) / 60000);
+  return `${h ? `${plural(h, 'hour')} ` : ''}${plural(m, 'minute')} until ${nyYear}`;
+}
+function nyCard() {
+  const before = Date.now() < nyMidnight;
+  const intro = nyIntro && !modal; // wait until the welcome note is closed, so the tear isn't missed
+  if (intro) nyIntro = false;
+  const tearing = intro && !before;
+  const page = (cls, month, num, sub, extra = '') => `<div class="ny-page print-surface ${cls}"><p class="ny-month">${month}</p><p class="ny-num">${num}</p><p class="ny-sub">${sub}</p>${extra}</div>`;
+  return `<section class="ny-pad ${tearing ? 'tearing' : ''} ${intro ? 'intro' : ''}" aria-label="${before ? nyCountdown() : `Happy New Year, ${nyYear}`}">
+      <div class="ny-binding" aria-hidden="true"></div>
+      <div class="ny-pages" aria-hidden="true">
+        ${page('ny-new', 'Happy New Year', nyYear, 'To a year of good guesses')}
+        ${before || tearing ? page('ny-old', 'December', '31', esc(nyEve), before ? `<p class="ny-count">${nyCountdown()}</p>` : '') : ''}
+      </div>
+      ${tearing ? paperStrips() : ''}
+    </section>`;
+}
+if (NY) {
+  let wasBefore = Date.now() < nyMidnight;
+  setInterval(() => {
+    const el = document.querySelector('.ny-count');
+    if (el) el.textContent = nyCountdown();
+    if (wasBefore && Date.now() >= nyMidnight) { wasBefore = false; nyIntro = true; feel('reward', 'success'); render(); } // midnight: tear the page
+  }, 15000);
+}
+
 // ---------- setup & helpers ----------
 const app = document.getElementById('app');
 const PLAYERS = CONFIG.players;
@@ -437,6 +478,7 @@ function renderHome() {
       <button class="me-btn" data-act="go" data-view="settings" aria-label="The Back Pages">${avatar(me, 'md')}</button>
     </header>
     ${callouts()}
+    ${NY ? nyCard() : ''}
 
     <section class="scorecard print print-surface" aria-label="Score">
       <div class="side">${avatar(a.id, 'lg')}<span class="body-strong">${esc(a.name)}</span></div>
@@ -943,9 +985,9 @@ function render() {
   if (!state) { app.innerHTML = loading(); return; }
   // one-time holiday gift note on each phone
   const gm = holidayOn && HOL.giftMessage;
-  if (gm && !modal && !ls.get('gw.gift.' + me)) {
-    ls.set('gw.gift.' + me, true);
-    modal = `<div class="gift">${I.gift}<h2 class="title">${esc(gm.title)}</h2>
+  if (gm && !modal && !ls.get(giftKey())) {
+    ls.set(giftKey(), true);
+    modal = `<div class="gift ${NY ? 'ny-gift' : ''}">${I[gm.icon] || I.gift}<h2 class="title">${esc(gm.title)}</h2>
       <p class="body gift-to">${esc(P(me).name)},</p><p class="body">${esc(gm.body)}</p><p class="body gift-from">${esc(gm.from)}</p>
       <button class="btn primary wide" data-act="close">${I.album}Open the Album</button></div>`;
   }

@@ -523,6 +523,69 @@ button.quiz-opt:active { transform: translateY(var(--press-y)) scale(var(--press
 .theme-christmas .lockup-print::before { border-top-color: var(--c-secondary); }
 .theme-christmas .lockup-print::after { border-bottom-color: var(--c-primary); }
 
+/* New Year: the same album, a gold-leaf page. Gold tape and corners, gold and ink confetti */
+.theme-newyear .lockup-tape { background: var(--c-reward); }
+.theme-newyear .lockup-print::before { border-top-color: var(--c-reward); }
+.theme-newyear .confetti i:nth-child(odd) { background: var(--c-reward); }
+.theme-newyear .confetti i:nth-child(4n+2) { background: var(--c-primary); }
+
+/* New Year card on Home: a tear-off desk calendar. A Cover Brown binding,
+   pages of Print White with a perforated top edge, the pad's thickness drawn as layered paper. */
+.ny-pad { position: relative; z-index: 2; }
+.ny-binding { height: var(--s3); background: var(--c-cover); border-radius: var(--radius) var(--radius) 0 0; }
+.ny-pages { display: grid; border-radius: 0 0 var(--radius) var(--radius);
+  box-shadow: 0 var(--hair) 0 var(--c-rule), 0 3px 0 var(--c-print), 0 4px 0 var(--c-rule), 0 6px 0 var(--c-print), 0 7px 0 var(--c-rule), 0 10px 0 var(--c-paper-shadow); }
+.ny-page { grid-area: 1 / 1; display: grid; align-content: center; justify-items: center; gap: var(--s1); padding: var(--s5) var(--s4) var(--s5);
+  background: var(--c-print); color: var(--c-ink); text-align: center; border-radius: 0 0 var(--radius) var(--radius);
+  /* perforation: a row of punched holes just under the binding */
+  background-image: radial-gradient(circle at 50% 50%, var(--c-rule) 0 1.5px, transparent 2px); background-size: var(--s3) var(--s3); background-repeat: repeat-x; background-position: 0 var(--s1); }
+.ny-month { font: var(--fw-bold) var(--fs-label)/var(--lh-label) var(--f-ui); letter-spacing: var(--tr-label); text-transform: uppercase; color: var(--c-primary); }
+.ny-new .ny-month { color: var(--c-reward); }
+.ny-num { font: var(--fw-hero) calc(var(--fs-hero) * 2)/0.95 var(--f-display); letter-spacing: var(--tr-hero); font-variation-settings: var(--soft-wonk); font-variant-numeric: lining-nums; }
+.ny-sub { font: var(--fw-regular) var(--fs-heading)/var(--lh-heading) var(--f-display); font-variation-settings: var(--soft-wonk); color: var(--c-ink-soft); }
+.ny-count { margin-top: var(--s2); padding-top: var(--s2); border-top: var(--hair) solid var(--c-rule); font: var(--fw-semibold) var(--fs-body)/var(--lh-body) var(--f-ui); font-variant-numeric: tabular-nums; }
+
+/* the tear: the old page tugs at its perforation, rips free and drops away */
+.ny-old { transform-origin: 0 0; }
+.ny-pad.tearing .ny-old { pointer-events: none; animation: tear calc(var(--t-celebrate) * 2) var(--e-press) calc(var(--t-celebrate) * 1.2) forwards; }
+@keyframes tear {
+  0% { transform: none; }
+  14% { transform: rotate(1.5deg); }
+  26% { transform: rotate(-1deg); }
+  40% { transform: translateY(2px) rotate(3deg); opacity: 1; }
+  100% { transform: translate(-6%, 160%) rotate(-16deg); opacity: 0; }
+}
+.ny-pad.intro:not(.tearing) .ny-page { animation: fade var(--t-celebrate) var(--e-settle) both; }
+.ny-pad.tearing .ny-new .ny-num { animation: settle-year var(--t-celebrate) var(--e-snap) calc(var(--t-celebrate) * 2.2) both; }
+@keyframes settle-year { from { transform: scale(0.92); } }
+
+/* cut-paper strips: gold leaf, Hutch Orange, Avocado */
+.strips { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.strips i { position: absolute; top: 0; left: var(--x); width: 3px; height: var(--h); border-radius: var(--hair); background: var(--c-reward); opacity: 0;
+  animation: flutter calc(var(--t-celebrate) * 4) cubic-bezier(0.2, 0.6, 0.4, 1) calc(var(--t-celebrate) * 2 + var(--d)) both; }
+.strips i:nth-child(3n+1) { background: var(--c-primary); }
+.strips i:nth-child(4n+2) { background: var(--c-secondary); }
+@keyframes flutter {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  8% { opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--s7) * 5)) rotate(var(--r)); opacity: 0; }
+}
+
+/* New Year note: the glasses swing in and clink */
+.ny-gift { position: relative; }
+.ny-gift > .ico { animation: none; }
+.ico .glass-l, .ico .glass-r, .ico .sparks { transform-box: fill-box; }
+.ico .glass-l { transform-origin: 50% 100%; animation: clink-l calc(var(--t-celebrate) * 1.6) var(--e-snap) var(--t-standard) both; }
+.ico .glass-r { transform-origin: 50% 100%; animation: clink-r calc(var(--t-celebrate) * 1.6) var(--e-snap) var(--t-standard) both; }
+.ico .sparks { transform-origin: 50% 100%; animation: sparks var(--t-celebrate) var(--e-snap) calc(var(--t-standard) + var(--t-celebrate)) both; }
+@keyframes clink-l { 0% { transform: translateX(-3px) rotate(-28deg); } 55% { transform: rotate(8deg); } 75% { transform: rotate(-3deg); } }
+@keyframes clink-r { 0% { transform: translateX(3px) rotate(28deg); } 55% { transform: rotate(-8deg); } 75% { transform: rotate(3deg); } }
+@keyframes sparks { from { transform: scale(0); opacity: 0; } 60% { transform: scale(1.6); } }
+@media (prefers-reduced-motion: reduce) {
+  .ny-pad .ny-page, .ny-pad .ny-num, .ico .glass-l, .ico .glass-r, .ico .sparks { animation: none; }
+  .ny-pad.tearing .ny-old, .strips { display: none; }
+}
+
 /* ============================================================
    Layouts (§6): phone landscape and tablet
    ============================================================ */
