@@ -453,6 +453,7 @@ function renderHome() {
     <section class="panel love-panel">
       <button class="love-btn" data-act="ping" data-v="❤️">${avatar(o, 'md')}<span class="body-strong">Send ${esc(P(o).name)} your love</span>${I.heart}</button>
       <div class="chips">${(CONFIG.thinkingOfYou || []).map((t) => `<button class="chip" data-act="ping" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <form class="ask love-form" data-form="love"><input id="lv" class="field" maxlength="120" placeholder="Or write your own…" autocomplete="off" enterkeyhint="send" aria-label="Your own message for ${esc(P(o).name)}"><button class="btn primary">Send</button></form>
       ${last ? `<p class="caption">Last from ${esc(P(o).name)}: ${last.text === '❤️' ? 'a heart' : `“${esc(last.text)}”`} · ${ago(last.at)}</p>` : ''}
     </section>
 
@@ -928,6 +929,7 @@ function render() {
   const stakesVal = document.getElementById('stakes')?.value;
   const qVal = document.getElementById('q')?.value;
   const qaVal = document.getElementById('qa')?.value;
+  const lvVal = document.getElementById('lv')?.value;
   const openLog = document.querySelector('details.log')?.open;
 
   if (!me) { app.innerHTML = renderWho(); return; }
@@ -951,6 +953,7 @@ function render() {
   if (stakesVal && document.getElementById('stakes')) document.getElementById('stakes').value = stakesVal;
   if (qVal && document.getElementById('q')) document.getElementById('q').value = qVal;
   if (qaVal && document.getElementById('qa')) document.getElementById('qa').value = qaVal;
+  if (lvVal && document.getElementById('lv')) document.getElementById('lv').value = lvVal;
   if (openLog && document.querySelector('details.log')) document.querySelector('details.log').open = true;
   if (focus && document.getElementById(focus)) { const el = document.getElementById(focus); el.focus(); if (val != null) el.value = val; }
   // reserve room under the album for the bottom turn panel, however tall it is right now
@@ -1110,6 +1113,15 @@ app.addEventListener('submit', async (e) => {
     document.getElementById('qa').value = ''; document.activeElement?.blur();
     feel('confirm', 'medium'); quizShow = e.target.dataset.id;
     await quizAct.answer(e.target.dataset.id, t); render(); window.scrollTo(0, 0);
+    return;
+  }
+  if (e.target.dataset.form === 'love') {
+    const input = document.getElementById('lv');
+    const t = input.value.trim();
+    if (!t) return input.focus();
+    input.value = ''; input.blur();
+    feel('confirm', 'medium');
+    await sendPing(t); toast(`Love sent to ${P(opp(me)).name}`, 'is-love');
     return;
   }
   if (e.target.dataset.form === 'ask') {
