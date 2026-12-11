@@ -523,6 +523,14 @@ button.quiz-opt:active { transform: translateY(var(--press-y)) scale(var(--press
 .theme-christmas .lockup-print::before { border-top-color: var(--c-secondary); }
 .theme-christmas .lockup-print::after { border-bottom-color: var(--c-primary); }
 
+/* New Year: the same album, a gold-leaf page. Gold tape and corners, gold and ink confetti */
+.theme-newyear .lockup-tape { background: var(--c-reward); }
+.theme-newyear .lockup-print::before { border-top-color: var(--c-reward); }
+.theme-newyear .lockup-print::after { border-bottom-color: var(--c-tape); }
+.theme-newyear .confetti i:nth-child(odd) { background: var(--c-reward); }
+.theme-newyear .confetti i:nth-child(4n) { background: var(--c-tape); }
+.theme-newyear .confetti i:nth-child(4n+2) { background: var(--c-primary); }
+
 /* ============================================================
    Layouts (§6): phone landscape and tablet
    ============================================================ */

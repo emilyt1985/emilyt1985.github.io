@@ -4,6 +4,7 @@
 import { CONFIG } from './config.js';
 import { connectStore, mediaStore } from './store.js';
 import { I } from './icons.js';
+import { activeHoliday } from './season.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -20,8 +21,8 @@ const famById = (id) => FAM.find((p) => p.id === id);
 const pic = (p, cls = '') => `<span class="ask-av ${cls}">${p?.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(p?.name?.[0] || '')}</span>`;
 const CATS = ['Grandkids', 'Way Back When', 'Food', 'Holidays', 'Travel', 'Pets', 'Just for Fun'];
 
-const HOL = CONFIG.holiday;
-if (HOL?.on === true || (HOL?.on === 'auto' && [11, 12, 1].includes(new Date().getMonth() + 1))) document.documentElement.classList.add('theme-' + (HOL.theme || 'holiday'));
+const HOL = activeHoliday(CONFIG.holidays);
+if (HOL) document.documentElement.classList.add('theme-' + HOL.theme);
 
 let me = ls.get('gwq.me');            // { id, name }
 let step = me ? 'type' : 'who';

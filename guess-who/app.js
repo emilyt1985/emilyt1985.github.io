@@ -2,18 +2,18 @@ import { CONFIG } from './config.js';
 import { faceSVG } from './faces.js';
 import { connectStore, mediaStore } from './store.js';
 import { ic, I } from './icons.js';
+import { activeHoliday } from './season.js';
 
-// ---------- holiday theme ----------
-const HOL = CONFIG.holiday;
-const holidayOn = (() => {
-  if (!HOL || !HOL.on) return false;
-  if (HOL.on !== 'auto') return true;
-  const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
-  return (m === 11 && day >= 20) || m === 12 || (m === 1 && day <= 6);
-})();
+// ---------- holiday themes ----------
+const HOL = activeHoliday(CONFIG.holidays);
+const holidayOn = !!HOL;
+// the year the season started in (New Year runs Dec 31 into January)
+const holYear = (() => { const d = new Date(); return d.getFullYear() - (HOL && HOL.from > HOL.to && d.getMonth() < 6 ? 1 : 0); })();
+// Christmas 2026 keeps the original key so phones that already saw that note don't see it again
+const giftKey = () => (HOL.theme === 'christmas' && holYear === 2026 ? 'gw.gift.' + me : `gw.gift.${HOL.theme}.${holYear}.${me}`);
 if (holidayOn) {
   for (const k of ['subtitle', 'stakesIdeas', 'taunts', 'winMessages']) if (HOL[k]) CONFIG[k] = HOL[k];
-  document.documentElement.classList.add('theme-' + (HOL.theme || 'holiday'));
+  document.documentElement.classList.add('theme-' + HOL.theme);
 }
 // ---------- setup & helpers ----------
 const app = document.getElementById('app');
@@ -943,9 +943,9 @@ function render() {
   if (!state) { app.innerHTML = loading(); return; }
   // one-time holiday gift note on each phone
   const gm = holidayOn && HOL.giftMessage;
-  if (gm && !modal && !ls.get('gw.gift.' + me)) {
-    ls.set('gw.gift.' + me, true);
-    modal = `<div class="gift">${I.gift}<h2 class="title">${esc(gm.title)}</h2>
+  if (gm && !modal && !ls.get(giftKey())) {
+    ls.set(giftKey(), true);
+    modal = `<div class="gift">${I[gm.icon] || I.gift}<h2 class="title">${esc(gm.title)}</h2>
       <p class="body gift-to">${esc(P(me).name)},</p><p class="body">${esc(gm.body)}</p><p class="body gift-from">${esc(gm.from)}</p>
       <button class="btn primary wide" data-act="close">${I.album}Open the Album</button></div>`;
   }
