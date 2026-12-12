@@ -104,7 +104,7 @@ const TYPES = {
 };
 
 function render() {
-  app.innerHTML = `<div class="screen fam">${{ who, type: pickType, form, done }[step]()}</div>`;
+  app.innerHTML = `<div class="screen fam">${{ who, other, type: pickType, form, done }[step]()}</div>`;
   if (step === 'form') document.getElementById('q')?.focus();
 }
 
@@ -122,12 +122,36 @@ function who() {
     </div>`;
 }
 
+// "Someone else": check the album for your photo first, then type a name.
+// A name that matches someone in the album (Bill, or Jenn for Jennifer) asks "Are you Bill?"
+let otherName = '', otherMatch = null;
+const looksLike = (n) => {
+  const t = slug(n); if (!t) return null;
+  const pool = FAM.filter((p) => p.name !== A.name && p.name !== B.name);
+  return pool.find((p) => slug(p.name) === t) || (t.length >= 3 && pool.find((p) => slug(p.name).startsWith(t) || t.startsWith(slug(p.name)))) || null;
+};
+function other() {
+  if (otherMatch) {
+    return `${header(`Are you ${esc(otherMatch.name)}?`, `${esc(otherMatch.name)} already has a photo in the album. If it’s you, send as ${esc(otherMatch.name)} so ${esc(COUPLE)} see your face next to what you send.`, 'other-back')}
+      <div class="match-card print print-surface">${pic(otherMatch, 'xl')}<b class="heading">${esc(otherMatch.name)}</b></div>
+      <div class="stack"><button class="btn primary wide" data-act="me" data-id="${otherMatch.id}">Yes, That’s Me</button>
+        <button class="btn secondary wide" data-act="other-new">No, Continue as ${esc(otherName)}</button></div>`;
+  }
+  return `${header('Someone else', `First, take one more look at the photos. If yours is there, tap it, so ${esc(COUPLE)} see your face next to what you send.`, 'who-back')}
+    <button class="btn secondary wide" data-act="who-back">${I.family}Back to the Photos</button>
+    <p class="group-h">Not in the album?</p>
+    <form class="ask other-form" data-form="name"><input id="who-name" class="field" maxlength="40" placeholder="Your name" autocomplete="given-name" enterkeyhint="go" aria-label="Your name" value="${esc(otherName)}"><button class="btn primary">Continue</button></form>`;
+}
+const saveGuest = (n) => { me = { id: 'guest-' + slug(n), name: n }; ls.set('gwq.me', me); otherName = ''; otherMatch = null; step = 'type'; render(); scrollTo(0, 0); };
+
 function pickType() {
   const sent = mine.length;
   const row = ([k, t]) => `
       <button class="row-btn type-row" data-act="type" data-v="${k}"><span class="type-ico">${t.icon}</span>
         <span class="row-text"><b>${t.title}</b><small class="wrap">${t.sub}</small></span>${I.chev}</button>`;
   return `${header(`Hi, ${esc(me.name)}`, `What would you like to send?${sent ? ` <span class="muted">You’ve sent ${sent} so far. Thank you.</span>` : ''}`)}
+    ${me.id.startsWith('guest-') ? `<section class="group guest-hint"><button class="row-btn" data-act="switch">${I.me}<span class="row-text"><b>Is your photo in the album?</b>
+      <small class="wrap">Tap here to choose it, so your face shows next to what you send.</small></span>${I.chev}</button></section>` : ''}
     <p class="group-h">Send some love</p>
     <section class="group">${row(['note', TYPES.note])}</section>
     <p class="group-h">Family quiz questions</p>
@@ -210,8 +234,11 @@ app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act, v = el.dataset.v;
   if (el.tagName === 'A') e.preventDefault();
-  if (a === 'me') { const p = famById(el.dataset.id); me = { id: p.id, name: p.name }; ls.set('gwq.me', me); step = 'type'; render(); }
-  if (a === 'me-other') { const n = (prompt('What’s your name?') || '').trim(); if (n) { me = { id: 'guest-' + slug(n), name: n }; ls.set('gwq.me', me); step = 'type'; render(); } }
+  if (a === 'me') { const p = famById(el.dataset.id); me = { id: p.id, name: p.name }; ls.set('gwq.me', me); otherName = ''; otherMatch = null; step = 'type'; render(); scrollTo(0, 0); }
+  if (a === 'me-other') { otherMatch = null; step = 'other'; render(); scrollTo(0, 0); document.getElementById('who-name')?.focus(); }
+  if (a === 'who-back') { otherName = ''; otherMatch = null; step = 'who'; render(); scrollTo(0, 0); }
+  if (a === 'other-back') { otherMatch = null; render(); }
+  if (a === 'other-new') saveGuest(otherName);
   if (a === 'switch') { me = null; ls.set('gwq.me', null); step = 'who'; render(); }
   if (a === 'type') { type = v; about = type === 'couple' ? 'either' : type === 'note' ? 'both' : null; cat = null; step = 'form'; render(); scrollTo(0, 0); }
   if (a === 'back') { step = 'type'; render(); }
@@ -235,6 +262,14 @@ app.addEventListener('change', async (e) => {
 
 app.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (e.target.dataset.form === 'name') {
+    let n = document.getElementById('who-name').value.trim().replace(/\s+/g, ' ');
+    if (n === n.toLowerCase()) n = n.replace(/(^|[\s-])(\p{L})/gu, (m, sp, c) => sp + c.toUpperCase()); // "bill" → "Bill"
+    if (!n) return document.getElementById('who-name').focus();
+    otherName = n; otherMatch = looksLike(n);
+    if (otherMatch) { render(); scrollTo(0, 0); } else saveGuest(n);
+    return;
+  }
   const q = document.getElementById('q').value.trim();
   if (type === 'note') {
     if (rec) return alert('Tap Stop to finish your recording first.');

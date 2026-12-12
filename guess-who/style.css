@@ -413,8 +413,12 @@ html[data-view="game"] .dock, html[data-view="couch"] .dock { bottom: 0; padding
 .ask-av { display: inline-grid; place-items: center; width: var(--av-lg); height: var(--av-lg); border-radius: 50%; overflow: hidden; background: var(--c-photo-back); flex: none; }
 .ask-av img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
 .ask-av.xs { width: var(--av-xs); height: var(--av-xs); }
+.ask-av.xl { width: var(--av-xl); height: var(--av-xl); }
 .ask-av.other { background: var(--c-kraft); color: var(--c-secondary); }
 .ask-av.other .ico { width: var(--s6); height: var(--s6); }
+.match-card { display: grid; justify-items: center; gap: var(--s2); padding: var(--s5) var(--s4); margin: var(--s2) 0 var(--s4); transform: rotate(var(--print-tilt)); }
+.fam .other-form { margin-top: var(--s2); }
+.fam .guest-hint { margin-bottom: var(--s2); }
 .who-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--av-xl) + var(--s1)), 1fr)); gap: var(--s3); }
 .who-tile { display: grid; justify-items: center; gap: var(--s2); padding: var(--s3) var(--s1); background: var(--c-print); border: var(--line-soft); border-radius: var(--radius);
   box-shadow: var(--depth); font: var(--fw-semibold) var(--fs-caption) var(--f-ui); color: var(--c-ink); transition: transform var(--t-standard) var(--e-snap); }
